@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>민원처리 사례 아카이브</title>
+    
+    <!-- Pretendard 웹폰트 로드 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* 커스텀 스크롤바 및 유틸리티 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- 상단 헤더 영역 -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <!-- 로고 및 타이틀 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200 shrink-0">
+                    <i data-lucide="book-marked" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">민원처리 사례 아카이브</h1>
+                    <p class="text-xs text-slate-500">민원 사례 및 답변 기록·검색 목록표 (자동 저장)</p>
+                </div>
+            </div>
+
+            <!-- 우측 유틸리티 및 등록 버튼 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <input type="file" id="jsonFileInput" accept=".json" class="hidden" />
+                
+                <button onclick="exportJSON()" title="전체 데이터를 JSON 파일로 백업합니다" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm">
+                    <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+                    <span>JSON 백업 다운로드</span>
+                </button>
+
+                <button onclick="triggerImportJSON()" title="백업한 JSON 파일을 불러옵니다" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm">
+                    <i data-lucide="upload" class="w-4 h-4 text-slate-500"></i>
+                    <span>JSON 불러오기</span>
+                </button>
+
+                <button onclick="exportCSV()" title="엑셀에서 바로 열 수 있는 CSV 파일로 내보냅니다" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-all shadow-sm">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+                    <span>엑셀(CSV) 내보내기</span>
+                </button>
+
+                <button onclick="openFormModal()" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-sm shadow-indigo-200 ml-auto md:ml-1">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>+ 새 사례 등록</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 컨테이너 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+        <!-- 1. 간결한 상단 아카이브 요약 바 (심플 지표 3개) -->
+        <section aria-label="아카이브 요약 지표" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- 전체 등록 사례 건수 -->
+            <div class="bg-white px-4 py-3.5 rounded-xl border border-slate-200/90 shadow-sm flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="archive" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">전체 등록 사례 건수</p>
+                        <p class="text-lg font-bold text-slate-900 leading-tight mt-0.5"><span id="summaryTotalCount">0</span><span class="text-xs font-normal text-slate-400 ml-1">건</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 현재 선택된 탭 건수 -->
+            <div class="bg-white px-4 py-3.5 rounded-xl border border-slate-200/90 shadow-sm flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="folder-open" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">현재 탭 (<span id="summaryActiveTabName" class="text-indigo-600 font-semibold">전체보기</span>)</p>
+                        <p class="text-lg font-bold text-indigo-700 leading-tight mt-0.5"><span id="summaryActiveTabCount">0</span><span class="text-xs font-normal text-slate-400 ml-1">건</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 최근 등록일자 -->
+            <div class="bg-white px-4 py-3.5 rounded-xl border border-slate-200/90 shadow-sm flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">최근 사례 날짜</p>
+                        <p id="summaryLatestDate" class="text-base sm:text-lg font-bold text-slate-900 leading-tight mt-0.5">-</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 메인 아카이브 보드 (카테고리 탭 + 통합 검색/정렬 + 목록표) -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            
+            <!-- 동적 카테고리 탭 바 -->
+            <div class="border-b border-slate-200 bg-slate-50/70 px-4 sm:px-6 pt-3 flex items-center justify-between gap-3 flex-wrap">
+                <div id="categoryTabsContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5 flex-1">
+                    <!-- 자바스크립트로 동적 탭 렌더링 -->
+                </div>
+
+                <div class="flex items-center gap-2 pb-2.5 shrink-0">
+                    <!-- 선택된 사용자 탭 수정/삭제 아이콘 버튼 -->
+                    <div id="activeTabActions" class="hidden items-center gap-1 bg-white border border-slate-200 rounded-lg px-1.5 py-1 shadow-sm">
+                        <button onclick="openEditTabModal()" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors" title="현재 탭 이름 수정">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            <span>이름 수정</span>
+                        </button>
+                        <span class="text-slate-200">|</span>
+                        <button onclick="openDeleteTabModal()" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors" title="현재 탭 삭제">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>삭제</span>
+                        </button>
+                    </div>
+
+                    <button onclick="openAddTabModal()" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 rounded-lg transition-colors">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>탭 추가</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 통합 검색 및 날짜 정렬 바 -->
+            <div class="p-4 sm:px-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
+                <!-- 통합 키워드 검색창 -->
+                <div class="relative flex-1 max-w-lg">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        oninput="handleSearchInput(this.value)"
+                        placeholder="제목, 민원인/부서, 민원 내용, 처리 답변 키워드로 통합 검색..." 
+                        class="w-full pl-10 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all"
+                    />
+                    <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" title="검색어 지우기">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- 날짜 정렬 드롭다운 -->
+                <div class="flex items-center gap-2 self-end sm:self-auto">
+                    <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                    <label for="sortSelect" class="text-xs font-medium text-slate-500">날짜 정렬</label>
+                    <select id="sortSelect" onchange="setSortOrder(this.value)" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 text-slate-700 font-medium rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all cursor-pointer">
+                        <option value="date_desc">최신순</option>
+                        <option value="date_asc">오래된순</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 민원처리 목록표 (테이블) -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 tracking-wider">
+                            <th class="py-3.5 px-4 sm:px-5 w-14 text-center">번호</th>
+                            <th class="py-3.5 px-3 w-28">분류</th>
+                            <th class="py-3.5 px-3 w-28">날짜</th>
+                            <th class="py-3.5 px-4 min-w-[230px]">민원 제목 / 민원인(부서)</th>
+                            <th class="py-3.5 px-4 min-w-[250px]">답변 요약 미리보기</th>
+                            <th class="py-3.5 px-4 sm:px-5 w-32 text-right">관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="caseTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- 자바스크립트로 목록 렌더링 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 데이터 또는 검색 결과가 없을 때 Empty State -->
+            <div id="emptyStateContainer" class="hidden py-16 px-4 text-center">
+                <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="file-text" class="w-7 h-7"></i>
+                </div>
+                <h3 id="emptyStateTitle" class="text-base font-semibold text-slate-800">기록된 민원처리 사례가 없습니다</h3>
+                <p id="emptyStateDesc" class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">상단의 [+ 새 사례 등록] 버튼을 눌러 민원 내용과 답변을 아카이브에 추가해 보세요.</p>
+                <div class="mt-5">
+                    <button onclick="openFormModal()" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>새 사례 등록하기</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 하단 안내 푸터 -->
+            <div class="px-4 sm:px-6 py-3 bg-slate-50/60 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+                <span id="tableSummaryText">총 0건의 사례가 표시되고 있습니다.</span>
+                <span class="flex items-center gap-1 text-slate-400">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-500"></i>
+                    작성한 모든 탭과 사례는 현재 브라우저에 즉시 자동 저장됩니다.
+                </span>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==========================================
+         우측 상세 보기 슬라이드 패널 (Drawer)
+    =========================================== -->
+    <div id="detailDrawerBackdrop" onclick="closeDetailDrawer()" class="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-40 hidden opacity-0 transition-opacity duration-200"></div>
+    
+    <aside id="detailDrawer" class="fixed top-0 right-0 h-full w-full max-w-2xl bg-white shadow-2xl border-l border-slate-200 z-50 translate-x-full transition-transform duration-300 ease-out flex flex-col">
+        <!-- 패널 상단 헤더 -->
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <span id="drawerCategoryBadge" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80">분류</span>
+                <span id="drawerDateBadge" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                    <span>-</span>
+                </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button onclick="editCurrentDrawerItem()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-indigo-600 rounded-lg transition-colors shadow-sm">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    <span>수정</span>
+                </button>
+                <button onclick="confirmDeleteCurrentItem()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg transition-colors shadow-sm">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>삭제</span>
+                </button>
+                <button onclick="closeDetailDrawer()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-lg transition-colors ml-1" title="닫기">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 패널 본문 (스크롤 영역) -->
+        <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+            <!-- 제목 및 민원인/관련부서 메타 정보 -->
+            <div class="space-y-3">
+                <h2 id="drawerTitle" class="text-lg sm:text-xl font-bold text-slate-900 leading-snug">민원 제목</h2>
+                
+                <div class="flex flex-wrap items-center gap-4 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                    <div class="flex items-center gap-1.5 text-slate-600">
+                        <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>
+                        <span class="text-slate-400 font-medium">민원인 / 관련 부서:</span>
+                        <span id="drawerRequester" class="text-slate-800 font-semibold">-</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-slate-600">
+                        <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-slate-400"></i>
+                        <span class="text-slate-400 font-medium">일자:</span>
+                        <span id="drawerDateDetail" class="text-slate-800 font-semibold">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1) 민원 원문 박스 -->
+            <div class="space-y-2">
+                <div class="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                    <i data-lucide="message-square-quote" class="w-4 h-4 text-slate-500"></i>
+                    <span>민원 원문 내용</span>
+                </div>
+                <div id="drawerContent" class="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words"></div>
+            </div>
+
+            <!-- 2) 민원 처리 답변 박스 (시각적 강조 및 원클릭 복사) -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 text-sm font-bold text-indigo-950">
+                        <i data-lucide="message-square-check" class="w-4 h-4 text-indigo-600"></i>
+                        <span>민원 처리 답변</span>
+                    </div>
+                    <button onclick="copyDrawerAnswer()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-all active:scale-95 shadow-sm">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>답변 복사</span>
+                    </button>
+                </div>
+                <div id="drawerAnswerBox" class="p-4 sm:p-5 rounded-2xl bg-indigo-50/40 border border-indigo-200/90 text-sm text-slate-800 leading-relaxed whitespace-pre-wrap break-words min-h-[130px]"></div>
+            </div>
+        </div>
+
+        <!-- 패널 하단 푸터 -->
+        <div class="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+            <span id="drawerUpdatedInfo" class="text-xs text-slate-400"></span>
+            <div class="flex items-center gap-2">
+                <button onclick="editCurrentDrawerItem()" class="px-3.5 py-2 text-xs sm:text-sm font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
+                    수정하기
+                </button>
+                <button onclick="closeDetailDrawer()" class="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition-colors">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ==========================================
+         민원 사례 등록 / 수정 모달 팝업
+    =========================================== -->
+    <div id="formModalBackdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <!-- 모달 헤더 -->
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="file-pen-line" class="w-4 h-4"></i>
+                    </div>
+                    <h3 id="formModalTitle" class="text-base sm:text-lg font-bold text-slate-900">새 민원처리 사례 등록</h3>
+                </div>
+                <button onclick="closeFormModal()" class="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-lg transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- 모달 입력 폼 -->
+            <form id="caseForm" onsubmit="handleSaveCase(event)" class="p-5 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="formCaseId" />
+
+                <!-- 1행: 분류 탭 선택 & 날짜 (단일 Date Picker) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="formCategory" class="block text-xs font-semibold text-slate-700 mb-1.5">분류 탭 선택 <span class="text-rose-500">*</span></label>
+                        <select id="formCategory" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+                            <!-- 동적 카테고리 옵션 -->
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="formDate" class="block text-xs font-semibold text-slate-700 mb-1.5">날짜 <span class="text-rose-500">*</span></label>
+                        <input type="date" id="formDate" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+                    </div>
+                </div>
+
+                <!-- 2행: 민원 제목 & 민원인/관련 부서 -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-2">
+                        <label for="formTitle" class="block text-xs font-semibold text-slate-700 mb-1.5">민원 제목 <span class="text-rose-500">*</span></label>
+                        <input type="text" id="formTitle" required placeholder="예: 지하 1층 주차장 조명 조도 개선 및 교체 조치" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+                    </div>
+                    <div>
+                        <label for="formRequester" class="block text-xs font-semibold text-slate-700 mb-1.5">민원인 / 관련 부서 <span class="text-slate-400 font-normal">(선택)</span></label>
+                        <input type="text" id="formRequester" placeholder="예: 홍길동 / 총무팀" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+                    </div>
+                </div>
+
+                <!-- 3행: 민원 내용 -->
+                <div>
+                    <label for="formContent" class="block text-xs font-semibold text-slate-700 mb-1.5">민원 내용 <span class="text-rose-500">*</span></label>
+                    <textarea id="formContent" rows="4" required placeholder="민원인이 요청하거나 문의한 구체적인 사례 내용을 입력해 주세요." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 leading-relaxed"></textarea>
+                </div>
+
+                <!-- 4행: 민원 처리 답변 -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="formAnswer" class="block text-xs font-semibold text-indigo-800">민원 처리 답변</label>
+                        <button type="button" onclick="copyFormAnswer()" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors">
+                            <i data-lucide="copy" class="w-3 h-3"></i>
+                            <span>답변 복사</span>
+                        </button>
+                    </div>
+                    <textarea id="formAnswer" rows="5" placeholder="실제 회신한 답변 문구나 처리 결과를 입력해 두면 다음 유사 민원 시 바로 검색·복사하여 활용할 수 있습니다." class="w-full px-3.5 py-2.5 text-sm bg-indigo-50/30 border border-indigo-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 leading-relaxed"></textarea>
+                </div>
+
+                <!-- 모달 하단 액션 버튼 -->
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeFormModal()" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                        취소
+                    </button>
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm shadow-indigo-200 transition-all">
+                        <i data-lucide="check" class="w-4 h-4"></i>
+                        <span>사례 저장</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         탭 추가 / 이름 수정 모달
+    =========================================== -->
+    <div id="tabModalBackdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="tabModalTitle" class="text-base font-bold text-slate-900">새 분류 탭 추가</h3>
+                <button onclick="closeTabModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form onsubmit="handleSaveTab(event)" class="p-5 space-y-4">
+                <input type="hidden" id="tabModalMode" value="add" />
+                <div>
+                    <label for="tabNameInput" class="block text-xs font-semibold text-slate-700 mb-1.5">분류 탭 이름</label>
+                    <input type="text" id="tabNameInput" maxlength="20" required placeholder="예: 일반민원, 시설·환경, 제도·기타" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeTabModal()" class="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">취소</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         커스텀 확인 모달 (alert / confirm 대체)
+    =========================================== -->
+    <div id="confirmModalBackdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 overflow-hidden p-5 sm:p-6 space-y-4">
+            <div class="flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 id="confirmModalTitle" class="text-base font-bold text-slate-900">확인</h3>
+                    <p id="confirmModalMessage" class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">진행하시겠습니까?</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">취소</button>
+                <button type="button" id="confirmModalActionBtn" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 우측 하단 토스트 알림 컨테이너 -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==========================================
+         아카이브 핵심 로직 (Vanilla JavaScript)
+    =========================================== -->
+    <script>
+        // LocalStorage 키 (상태 없는 아카이브 전용 버전)
+        const STORAGE_KEY_ARCHIVE = 'civil_complaint_archive_v2';
+
+        // 전역 상태 객체
+        let appState = {
+            categories: [],
+            cases: [],
+            activeCategory: 'ALL', // 'ALL' 또는 특정 탭 이름
+            sortOrder: 'date_desc',
+            searchQuery: '',
+            activeDrawerId: null
+        };
+
+        let pendingConfirmCallback = null;
+
+        // 오늘 날짜 (YYYY-MM-DD) 반환
+        function getTodayString() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // 현재 타임스탬프 (YYYY-MM-DD HH:mm) 반환
+        function getCurrentTimestamp() {
+            const now = new Date();
+            const date = getTodayString();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            return `${date} ${hh}:${mm}`;
+        }
+
+        // 초기 샘플 데이터 (기본 탭 3개 + 민원처리 및 답변 완료 사례 3건)
+        function getInitialSeedData() {
+            return {
+                initialized: true,
+                categories: ['일반민원', '시설·환경', '제도·기타'],
+                cases: [
+                    {
+                        id: 'case_seed_1',
+                        category: '시설·환경',
+                        date: '2026-12-05',
+                        title: '지하 1층 주차장 B구역 LED 조명 깜빡임 및 조도 개선 요청',
+                        requester: '김민수 선임 / 경영지원팀',
+                        content: '지하 1층 주차장 B-14 기둥 부근 천장 LED 조명 2개가 계속 깜빡거리고 주변 구간이 어두워 야간 퇴근 시 보행 및 차량 이동 안전에 우려가 있습니다. 현장 확인 및 조명 교체를 요청드립니다.',
+                        answer: '안녕하십니까, 시설관리 담당입니다. 주차장 이용에 불편을 드려 죄송합니다.\n\n현장 점검을 통해 B-14~B-16 구역의 노후 안정기 및 LED 모듈 3세트를 신형 고조도 제품으로 전면 교체 완료하였습니다. 아울러 지하 1층 전체 조도 타이머를 재점검하여 야간 점등 시간을 기존보다 30분 앞당기도록 조치하였습니다. 감사합니다.',
+                        updatedAt: '2026-12-05 15:20'
+                    },
+                    {
+                        id: 'case_seed_2',
+                        category: '일반민원',
+                        date: '2026-12-08',
+                        title: '외부 방문객 회의실 이용 시 임시 Wi-Fi 접속 안내 절차 문의',
+                        requester: '이지은 대리 / 홍보협력팀',
+                        content: '외부 자문위원 및 협력사 미팅 시 회의실 내 무선 인터넷 접속 계정을 매번 전산 담당자에게 유선으로 문의해야 해서 번거롭습니다. 방문객용 Wi-Fi 안내 기준과 접속 방법을 알려주시기 바랍니다.',
+                        answer: '안녕하십니까. 외부 방문객의 원활한 업무 지원을 위해 전 회의실 통합 게스트 네트워크(SSID: Guest_Office_WiFi)를 상시 운영하고 있습니다.\n\n각 회의실 테이블 안내 스탠드에 부착된 QR코드를 스캔하시면 별도 비밀번호 입력 없이 당일 8시간 동안 무료 접속이 가능하도록 개선 조치하였으며, 매월 초 보안 키 갱신 시 부서 공지로 사전 안내해 드리겠습니다.',
+                        updatedAt: '2026-12-08 11:10'
+                    },
+                    {
+                        id: 'case_seed_3',
+                        category: '제도·기타',
+                        date: '2026-12-10',
+                        title: '각종 증명서(재직·경력증명서) 영문 발급 신청 방법 및 소요기간 문의',
+                        requester: '박현우 책임 / 전략기획실',
+                        content: '해외 출장 비자 발급 서류 제출을 위해 영문 재직증명서가 필요합니다. 사내 포털에서 바로 출력이 가능한지, 영문 성명 표기 수정 및 직인 날인 절차가 어떻게 되는지 확인 부탁드립니다.',
+                        answer: '안녕하십니까, 인사행정 담당입니다.\n\n영문 재직·경력증명서는 [사내 포털 > 행정지원 > 제증명 발급 신청] 메뉴에서 여권상 영문 성명을 입력하여 즉시 신청하실 수 있습니다.\n신청 후 담당자 확인 승인까지 평균 1~2시간 이내 처리되며, 승인 완료 알림 수신 후 PC에서 전자직인이 날인된 공식 PDF 원본을 바로 출력하실 수 있습니다.',
+                        updatedAt: '2026-12-10 16:45'
+                    }
+                ]
+            };
+        }
+
+        // LocalStorage 로드
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_ARCHIVE);
+                if (!raw) {
+                    const seed = getInitialSeedData();
+                    appState.categories = seed.categories;
+                    appState.cases = seed.cases;
+                    saveToStorage();
+                } else {
+                    const parsed = JSON.parse(raw);
+                    appState.categories = Array.isArray(parsed.categories) ? parsed.categories : [];
+                    // 이전 버전 JSON 백업 호환 지원 (complaints 배열이나 receivedDate 필드가 있을 경우 자동 매핑)
+                    const rawList = Array.isArray(parsed.cases) ? parsed.cases : (Array.isArray(parsed.complaints) ? parsed.complaints : []);
+                    appState.cases = rawList.map(item => ({
+                        id: item.id || ('case_' + Date.now() + Math.random().toString(36).substring(2, 6)),
+                        category: item.category || '미분류',
+                        date: item.date || item.completedDate || item.receivedDate || getTodayString(),
+                        title: item.title || '',
+                        requester: item.requester || '',
+                        content: item.content || '',
+                        answer: item.answer || '',
+                        updatedAt: item.updatedAt || getCurrentTimestamp()
+                    }));
+                }
+            } catch (err) {
+                console.error('데이터 로드 오류:', err);
+                const seed = getInitialSeedData();
+                appState.categories = seed.categories;
+                appState.cases = seed.cases;
+            }
+        }
+
+        // LocalStorage 저장
+        function saveToStorage() {
+            try {
+                const payload = {
+                    initialized: true,
+                    categories: appState.categories,
+                    cases: appState.cases
+                };
+                localStorage.setItem(STORAGE_KEY_ARCHIVE, JSON.stringify(payload));
+            } catch (err) {
+                showToast('브라우저 저장소 접근 제한으로 자동 저장에 실패했습니다.', 'error');
+            }
+        }
+
+        // XSS 방지 HTML 이스케이프
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // 전체 화면 렌더링
+        function renderAll() {
+            renderSummaryBar();
+            renderCategoryTabs();
+            renderCaseTable();
+            lucide.createIcons();
+        }
+
+        // 1. 간결한 상단 요약 바 렌더링 (전체 건수, 현재 탭 건수, 최근 등록일자)
+        function renderSummaryBar() {
+            const totalCount = appState.cases.length;
+            const activeTabLabel = appState.activeCategory === 'ALL' ? '전체보기' : appState.activeCategory;
+            const activeTabCount = appState.activeCategory === 'ALL'
+                ? totalCount
+                : appState.cases.filter(c => c.category === appState.activeCategory).length;
+
+            // 가장 최근 날짜 계산
+            let latestDate = '-';
+            if (totalCount > 0) {
+                const dates = appState.cases
+                    .map(c => c.date)
+                    .filter(Boolean)
+                    .sort((a, b) => b.localeCompare(a));
+                if (dates.length > 0) {
+                    latestDate = dates[0];
+                }
+            }
+
+            document.getElementById('summaryTotalCount').textContent = totalCount;
+            document.getElementById('summaryActiveTabName').textContent = activeTabLabel;
+            document.getElementById('summaryActiveTabCount').textContent = activeTabCount;
+            document.getElementById('summaryLatestDate').textContent = latestDate;
+        }
+
+        // 2. 동적 카테고리 탭 바 렌더링
+        function renderCategoryTabs() {
+            const container = document.getElementById('categoryTabsContainer');
+            const actionsBox = document.getElementById('activeTabActions');
+
+            const hasUncategorized = appState.cases.some(c => c.category === '미분류' && !appState.categories.includes('미분류'));
+            const displayCategories = [...appState.categories];
+            if (hasUncategorized) {
+                displayCategories.push('미분류');
+            }
+
+            let html = '';
+
+            // 전체보기 기본 탭
+            const isAllActive = appState.activeCategory === 'ALL';
+            html += `
+                <button onclick="selectCategoryTab('ALL')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${isAllActive ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-200' : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'}">
+                    <span>전체보기</span>
+                    <span class="px-1.5 py-0.5 text-[11px] rounded-md ${isAllActive ? 'bg-indigo-500 text-white' : 'bg-slate-200/80 text-slate-600'}">${appState.cases.length}</span>
+                </button>
+            `;
+
+            // 사용자 카테고리 탭
+            displayCategories.forEach(cat => {
+                const count = appState.cases.filter(c => c.category === cat).length;
+                const isActive = appState.activeCategory === cat;
+                const safeCat = escapeHTML(cat);
+                const jsArg = cat.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+                html += `
+                    <button onclick="selectCategoryTab('${jsArg}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${isActive ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-200' : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'}">
+                        <span>${safeCat}</span>
+                        <span class="px-1.5 py-0.5 text-[11px] rounded-md ${isActive ? 'bg-indigo-500 text-white' : 'bg-slate-200/80 text-slate-600'}">${count}</span>
+                    </button>
+                `;
+            });
+
+            container.innerHTML = html;
+
+            // 사용자 정의 탭 선택 시에만 [이름 수정 | 삭제] 버튼 활성화
+            if (appState.activeCategory !== 'ALL' && appState.categories.includes(appState.activeCategory)) {
+                actionsBox.classList.remove('hidden');
+                actionsBox.classList.add('flex');
+            } else {
+                actionsBox.classList.add('hidden');
+                actionsBox.classList.remove('flex');
+            }
+        }
+
+        // 필터 및 날짜 정렬된 사례 목록 반환
+        function getFilteredCases() {
+            const q = appState.searchQuery.trim().toLowerCase();
+
+            let filtered = appState.cases.filter(item => {
+                if (appState.activeCategory !== 'ALL' && item.category !== appState.activeCategory) {
+                    return false;
+                }
+                if (q) {
+                    const target = `${item.title || ''} ${item.requester || ''} ${item.content || ''} ${item.answer || ''} ${item.category || ''}`.toLowerCase();
+                    if (!target.includes(q)) return false;
+                }
+                return true;
+            });
+
+            filtered.sort((a, b) => {
+                const dA = a.date || '';
+                const dB = b.date || '';
+                return appState.sortOrder === 'date_asc' ? dA.localeCompare(dB) : dB.localeCompare(dA);
+            });
+
+            return filtered;
+        }
+
+        // 3. 민원처리 목록표 렌더링
+        function renderCaseTable() {
+            const tbody = document.getElementById('caseTableBody');
+            const emptyBox = document.getElementById('emptyStateContainer');
+            const summaryText = document.getElementById('tableSummaryText');
+
+            const list = getFilteredCases();
+            summaryText.textContent = `조회된 민원처리 사례 ${list.length}건 (전체 ${appState.cases.length}건)`;
+
+            if (list.length === 0) {
+                tbody.innerHTML = '';
+                emptyBox.classList.remove('hidden');
+                const emptyTitle = document.getElementById('emptyStateTitle');
+                const emptyDesc = document.getElementById('emptyStateDesc');
+
+                if (appState.cases.length > 0) {
+                    emptyTitle.textContent = '일치하는 민원 사례가 없습니다';
+                    emptyDesc.textContent = '다른 검색어를 입력하거나 상단 분류 탭을 변경해 보세요.';
+                } else {
+                    emptyTitle.textContent = '기록된 민원처리 사례가 없습니다';
+                    emptyDesc.textContent = '상단의 [+ 새 사례 등록] 버튼을 눌러 민원 내용과 답변을 아카이브에 추가해 보세요.';
+                }
+                return;
+            }
+
+            emptyBox.classList.add('hidden');
+
+            let rowsHTML = '';
+            list.forEach((item, index) => {
+                const displayNum = appState.sortOrder === 'date_desc' ? (list.length - index) : (index + 1);
+                const isSelected = appState.activeDrawerId === item.id;
+                const cleanAnswerPreview = (item.answer || '').replace(/\s+/g, ' ').trim();
+
+                rowsHTML += `
+                    <tr onclick="openDetailDrawer('${item.id}')" class="group cursor-pointer transition-colors ${isSelected ? 'bg-indigo-50/70' : 'hover:bg-slate-50/90'}">
+                        <td class="py-3.5 px-4 sm:px-5 text-center font-medium text-slate-400 text-xs">${displayNum}</td>
+                        <td class="py-3.5 px-3">
+                            <span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 whitespace-nowrap">
+                                ${escapeHTML(item.category || '미분류')}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-3 text-xs sm:text-sm text-slate-600 font-medium whitespace-nowrap">${escapeHTML(item.date || '-')}</td>
+                        <td class="py-3.5 px-4 max-w-xs">
+                            <div class="font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors truncate">${escapeHTML(item.title)}</div>
+                            ${item.requester ? `<div class="text-xs text-slate-400 mt-0.5 flex items-center gap-1 truncate"><i data-lucide="user" class="w-3 h-3 shrink-0"></i><span class="truncate">${escapeHTML(item.requester)}</span></div>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4 max-w-sm">
+                            ${cleanAnswerPreview 
+                                ? `<p class="text-xs sm:text-sm text-slate-600 truncate">${escapeHTML(cleanAnswerPreview)}</p>`
+                                : `<span class="text-xs text-slate-400 italic">등록된 답변 없음</span>`
+                            }
+                        </td>
+                        <td class="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                            <div class="inline-flex items-center justify-end gap-1">
+                                <button onclick="copyAnswerById('${item.id}')" title="답변 원클릭 복사" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+                                    <i data-lucide="copy" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="openFormModal('${item.id}')" title="사례 수정" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="confirmDeleteById('${item.id}')" title="사례 삭제" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = rowsHTML;
+        }
+
+        // ==========================================
+        // 탭 선택, 검색, 정렬 핸들러
+        // ==========================================
+        function selectCategoryTab(category) {
+            appState.activeCategory = category;
+            renderAll();
+        }
+
+        function setSortOrder(order) {
+            appState.sortOrder = order;
+            renderCaseTable();
+            lucide.createIcons();
+        }
+
+        function handleSearchInput(val) {
+            appState.searchQuery = val;
+            const clearBtn = document.getElementById('clearSearchBtn');
+            if (val.trim().length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            renderCaseTable();
+            lucide.createIcons();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('searchInput');
+            input.value = '';
+            handleSearchInput('');
+            input.focus();
+        }
+
+        // ==========================================
+        // 동적 카테고리 탭 추가 / 수정 / 삭제
+        // ==========================================
+        function openAddTabModal() {
+            document.getElementById('tabModalMode').value = 'add';
+            document.getElementById('tabModalTitle').textContent = '새 분류 탭 추가';
+            const input = document.getElementById('tabNameInput');
+            input.value = '';
+            const modal = document.getElementById('tabModalBackdrop');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function openEditTabModal() {
+            if (appState.activeCategory === 'ALL') return;
+            document.getElementById('tabModalMode').value = 'edit';
+            document.getElementById('tabModalTitle').textContent = '분류 탭 이름 수정';
+            const input = document.getElementById('tabNameInput');
+            input.value = appState.activeCategory;
+            const modal = document.getElementById('tabModalBackdrop');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.select(), 50);
+        }
+
+        function closeTabModal() {
+            const modal = document.getElementById('tabModalBackdrop');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleSaveTab(e) {
+            e.preventDefault();
+            const mode = document.getElementById('tabModalMode').value;
+            const newName = document.getElementById('tabNameInput').value.trim();
+
+            if (!newName) {
+                showToast('탭 이름을 입력해 주세요.', 'error');
+                return;
+            }
+            if (newName === 'ALL' || newName === '전체보기') {
+                showToast('기본 탭 이름은 사용할 수 없습니다.', 'error');
+                return;
+            }
+
+            if (mode === 'add') {
+                if (appState.categories.includes(newName)) {
+                    showToast('이미 존재하는 탭 이름입니다.', 'error');
+                    return;
+                }
+                appState.categories.push(newName);
+                appState.activeCategory = newName;
+                saveToStorage();
+                renderAll();
+                closeTabModal();
+                showToast(`'${newName}' 분류 탭이 추가되었습니다.`);
+            } else {
+                const oldName = appState.activeCategory;
+                if (newName !== oldName && appState.categories.includes(newName)) {
+                    showToast('이미 존재하는 탭 이름입니다.', 'error');
+                    return;
+                }
+                const idx = appState.categories.indexOf(oldName);
+                if (idx !== -1) {
+                    appState.categories[idx] = newName;
+                }
+                appState.cases.forEach(c => {
+                    if (c.category === oldName) c.category = newName;
+                });
+                appState.activeCategory = newName;
+                saveToStorage();
+                renderAll();
+                if (appState.activeDrawerId) {
+                    refreshDetailDrawerContent(appState.activeDrawerId);
+                }
+                closeTabModal();
+                showToast(`탭 이름이 '${newName}'(으)로 수정되었습니다.`);
+            }
+        }
+
+        function openDeleteTabModal() {
+            const targetTab = appState.activeCategory;
+            if (targetTab === 'ALL' || !appState.categories.includes(targetTab)) return;
+
+            const count = appState.cases.filter(c => c.category === targetTab).length;
+            const msg = count > 0
+                ? `'${targetTab}' 탭을 삭제하시겠습니까? 이 탭에 속한 사례 ${count}건은 삭제되지 않고 '미분류' 탭으로 자동 이동됩니다.`
+                : `'${targetTab}' 탭을 삭제하시겠습니까?`;
+
+            openConfirmModal('분류 탭 삭제', msg, '탭 삭제', () => {
+                appState.categories = appState.categories.filter(cat => cat !== targetTab);
+                appState.cases.forEach(c => {
+                    if (c.category === targetTab) c.category = '미분류';
+                });
+                appState.activeCategory = 'ALL';
+                saveToStorage();
+                renderAll();
+                showToast(`'${targetTab}' 탭이 삭제되었습니다.`);
+            });
+        }
+
+        // ==========================================
+        // 상세 보기 슬라이드 패널 (Drawer)
+        // ==========================================
+        function openDetailDrawer(id) {
+            const item = appState.cases.find(c => c.id === id);
+            if (!item) return;
+
+            appState.activeDrawerId = id;
+            refreshDetailDrawerContent(id);
+            renderCaseTable();
+            lucide.createIcons();
+
+            const backdrop = document.getElementById('detailDrawerBackdrop');
+            const drawer = document.getElementById('detailDrawer');
+
+            backdrop.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                backdrop.classList.remove('opacity-0');
+                backdrop.classList.add('opacity-100');
+                drawer.classList.remove('translate-x-full');
+            });
+        }
+
+        function refreshDetailDrawerContent(id) {
+            const item = appState.cases.find(c => c.id === id);
+            if (!item) return;
+
+            document.getElementById('drawerCategoryBadge').textContent = item.category || '미분류';
+            document.querySelector('#drawerDateBadge span').textContent = item.date || '-';
+            document.getElementById('drawerTitle').textContent = item.title;
+            document.getElementById('drawerRequester').textContent = item.requester || '미기재';
+            document.getElementById('drawerDateDetail').textContent = item.date || '-';
+            document.getElementById('drawerContent').textContent = item.content || '';
+
+            const answerBox = document.getElementById('drawerAnswerBox');
+            if (item.answer && item.answer.trim()) {
+                answerBox.textContent = item.answer;
+                answerBox.classList.remove('text-slate-400', 'italic');
+                answerBox.classList.add('text-slate-800');
+            } else {
+                answerBox.textContent = '등록된 처리 답변이 없습니다. [수정] 버튼을 눌러 답변 내용을 기록해 보세요.';
+                answerBox.classList.add('text-slate-400', 'italic');
+            }
+
+            document.getElementById('drawerUpdatedInfo').textContent = item.updatedAt ? `최근 저장: ${item.updatedAt}` : '';
+            lucide.createIcons();
+        }
+
+        function closeDetailDrawer() {
+            appState.activeDrawerId = null;
+            const backdrop = document.getElementById('detailDrawerBackdrop');
+            const drawer = document.getElementById('detailDrawer');
+
+            backdrop.classList.remove('opacity-100');
+            backdrop.classList.add('opacity-0');
+            drawer.classList.add('translate-x-full');
+
+            setTimeout(() => {
+                backdrop.classList.add('hidden');
+            }, 250);
+
+            renderCaseTable();
+            lucide.createIcons();
+        }
+
+        function editCurrentDrawerItem() {
+            if (!appState.activeDrawerId) return;
+            openFormModal(appState.activeDrawerId);
+        }
+
+        function confirmDeleteCurrentItem() {
+            if (!appState.activeDrawerId) return;
+            confirmDeleteById(appState.activeDrawerId);
+        }
+
+        function confirmDeleteById(id) {
+            const item = appState.cases.find(c => c.id === id);
+            if (!item) return;
+
+            openConfirmModal(
+                '민원 사례 삭제',
+                `'${item.title}' 사례를 아카이브에서 영구 삭제하시겠습니까?`,
+                '삭제하기',
+                () => {
+                    appState.cases = appState.cases.filter(c => c.id !== id);
+                    saveToStorage();
+                    if (appState.activeDrawerId === id) {
+                        closeDetailDrawer();
+                    }
+                    renderAll();
+                    showToast('민원 사례가 삭제되었습니다.');
+                }
+            );
+        }
+
+        // ==========================================
+        // 민원 사례 등록 / 수정 모달
+        // ==========================================
+        function populateFormCategoryOptions(selectedCat) {
+            const select = document.getElementById('formCategory');
+            const optionsList = [...appState.categories];
+
+            if (optionsList.length === 0) {
+                optionsList.push('미분류');
+            } else if (selectedCat && !optionsList.includes(selectedCat)) {
+                optionsList.push(selectedCat);
+            }
+
+            select.innerHTML = optionsList.map(cat => {
+                const isSelected = cat === selectedCat ? 'selected' : '';
+                return `<option value="${escapeHTML(cat)}" ${isSelected}>${escapeHTML(cat)}</option>`;
+            }).join('');
+        }
+
+        function openFormModal(editId = null) {
+            const modal = document.getElementById('formModalBackdrop');
+            const titleEl = document.getElementById('formModalTitle');
+
+            if (editId) {
+                const item = appState.cases.find(c => c.id === editId);
+                if (!item) return;
+
+                titleEl.textContent = '민원처리 사례 수정';
+                document.getElementById('formCaseId').value = item.id;
+                populateFormCategoryOptions(item.category);
+                document.getElementById('formDate').value = item.date || getTodayString();
+                document.getElementById('formTitle').value = item.title || '';
+                document.getElementById('formRequester').value = item.requester || '';
+                document.getElementById('formContent').value = item.content || '';
+                document.getElementById('formAnswer').value = item.answer || '';
+            } else {
+                titleEl.textContent = '새 민원처리 사례 등록';
+                document.getElementById('formCaseId').value = '';
+                const defaultCat = (appState.activeCategory !== 'ALL') ? appState.activeCategory : (appState.categories[0] || '미분류');
+                populateFormCategoryOptions(defaultCat);
+                document.getElementById('formDate').value = getTodayString();
+                document.getElementById('formTitle').value = '';
+                document.getElementById('formRequester').value = '';
+                document.getElementById('formContent').value = '';
+                document.getElementById('formAnswer').value = '';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('formTitle').focus(), 50);
+        }
+
+        function closeFormModal() {
+            const modal = document.getElementById('formModalBackdrop');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleSaveCase(e) {
+            e.preventDefault();
+
+            const id = document.getElementById('formCaseId').value;
+            const category = document.getElementById('formCategory').value || '미분류';
+            const date = document.getElementById('formDate').value || getTodayString();
+            const title = document.getElementById('formTitle').value.trim();
+            const requester = document.getElementById('formRequester').value.trim();
+            const content = document.getElementById('formContent').value.trim();
+            const answer = document.getElementById('formAnswer').value.trim();
+
+            if (!title || !content) {
+                showToast('민원 제목과 민원 내용은 필수 입력 항목입니다.', 'error');
+                return;
+            }
+
+            const updatedAt = getCurrentTimestamp();
+
+            if (id) {
+                const idx = appState.cases.findIndex(c => c.id === id);
+                if (idx !== -1) {
+                    appState.cases[idx] = {
+                        ...appState.cases[idx],
+                        category,
+                        date,
+                        title,
+                        requester,
+                        content,
+                        answer,
+                        updatedAt
+                    };
+                }
+                saveToStorage();
+                renderAll();
+                if (appState.activeDrawerId === id) {
+                    refreshDetailDrawerContent(id);
+                }
+                closeFormModal();
+                showToast('사례가 수정되었습니다.');
+            } else {
+                const newItem = {
+                    id: 'case_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+                    category,
+                    date,
+                    title,
+                    requester,
+                    content,
+                    answer,
+                    updatedAt
+                };
+                appState.cases.unshift(newItem);
+                saveToStorage();
+                renderAll();
+                closeFormModal();
+                showToast('새 민원처리 사례가 등록되었습니다.');
+            }
+        }
+
+        // ==========================================
+        // 클립보드 복사 유틸리티
+        // ==========================================
+        function copyTextToClipboard(text) {
+            if (!text || !text.trim()) {
+                showToast('복사할 답변 내용이 없습니다.', 'error');
+                return;
+            }
+
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            textarea.style.top = '0';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+
+            try {
+                const ok = document.execCommand('copy');
+                document.body.removeChild(textarea);
+                if (ok) {
+                    showToast('처리 답변이 클립보드에 복사되었습니다.');
+                } else if (navigator.clipboard) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        showToast('처리 답변이 클립보드에 복사되었습니다.');
+                    });
+                }
+            } catch (err) {
+                document.body.removeChild(textarea);
+                showToast('클립보드 복사에 실패했습니다.', 'error');
+            }
+        }
+
+        function copyAnswerById(id) {
+            const item = appState.cases.find(c => c.id === id);
+            if (!item) return;
+            copyTextToClipboard(item.answer);
+        }
+
+        function copyDrawerAnswer() {
+            if (!appState.activeDrawerId) return;
+            copyAnswerById(appState.activeDrawerId);
+        }
+
+        function copyFormAnswer() {
+            const text = document.getElementById('formAnswer').value;
+            copyTextToClipboard(text);
+        }
+
+        // ==========================================
+        // 백업 및 내보내기 (JSON / UTF-8 BOM CSV)
+        // ==========================================
+        function exportJSON() {
+            const payload = {
+                exportedAt: getCurrentTimestamp(),
+                categories: appState.categories,
+                cases: appState.cases
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `민원처리사례_아카이브_${getTodayString()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('JSON 백업 파일이 다운로드되었습니다.');
+        }
+
+        function triggerImportJSON() {
+            const fileInput = document.getElementById('jsonFileInput');
+            fileInput.value = '';
+            fileInput.click();
+        }
+
+        document.getElementById('jsonFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const parsed = JSON.parse(evt.target.result);
+                    const importedList = Array.isArray(parsed.cases) ? parsed.cases : (Array.isArray(parsed.complaints) ? parsed.complaints : null);
+                    if (!Array.isArray(parsed.categories) || !importedList) {
+                        showToast('올바른 민원 아카이브 백업 JSON 파일이 아닙니다.', 'error');
+                        return;
+                    }
+
+                    openConfirmModal(
+                        'JSON 백업 불러오기',
+                        `선택한 백업 파일(분류 탭 ${parsed.categories.length}개, 사례 ${importedList.length}건)로 현재 목록을 교체하시겠습니까?`,
+                        '불러오기',
+                        () => {
+                            appState.categories = parsed.categories;
+                            appState.cases = importedList.map(item => ({
+                                id: item.id || ('case_' + Date.now() + Math.random().toString(36).substring(2, 6)),
+                                category: item.category || '미분류',
+                                date: item.date || item.completedDate || item.receivedDate || getTodayString(),
+                                title: item.title || '',
+                                requester: item.requester || '',
+                                content: item.content || '',
+                                answer: item.answer || '',
+                                updatedAt: item.updatedAt || getCurrentTimestamp()
+                            }));
+                            appState.activeCategory = 'ALL';
+                            saveToStorage();
+                            closeDetailDrawer();
+                            renderAll();
+                            showToast('백업 데이터를 성공적으로 불러왔습니다.');
+                        }
+                    );
+                } catch (err) {
+                    showToast('파일을 읽는 중 오류가 발생했습니다.', 'error');
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
+        });
+
+        function exportCSV() {
+            if (appState.cases.length === 0) {
+                showToast('내보낼 민원 사례 데이터가 없습니다.', 'error');
+                return;
+            }
+
+            const headers = ['번호', '분류', '날짜', '민원인/관련부서', '민원제목', '민원내용', '민원처리답변'];
+            const escapeCSV = (val) => {
+                if (val === null || val === undefined) return '""';
+                return `"${String(val).replace(/"/g, '""')}"`;
+            };
+
+            const rows = appState.cases.map((item, idx) => [
+                idx + 1,
+                item.category || '미분류',
+                item.date || '',
+                item.requester || '',
+                item.title || '',
+                item.content || '',
+                item.answer || ''
+            ].map(escapeCSV).join(','));
+
+            // UTF-8 BOM('\uFEFF') 추가로 엑셀 한글 깨짐 완벽 방지
+            const csvString = '\uFEFF' + [headers.map(escapeCSV).join(','), ...rows].join('\r\n');
+            const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `민원처리사례_목록표_${getTodayString()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('엑셀(CSV) 파일이 다운로드되었습니다.');
+        }
+
+        // ==========================================
+        // 커스텀 확인 모달 & 토스트 알림
+        // ==========================================
+        function openConfirmModal(title, message, confirmText, onConfirm) {
+            document.getElementById('confirmModalTitle').textContent = title;
+            document.getElementById('confirmModalMessage').textContent = message;
+            document.getElementById('confirmModalActionBtn').textContent = confirmText || '확인';
+            pendingConfirmCallback = onConfirm;
+
+            const modal = document.getElementById('confirmModalBackdrop');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            pendingConfirmCallback = null;
+            const modal = document.getElementById('confirmModalBackdrop');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('confirmModalActionBtn').addEventListener('click', function() {
+            if (typeof pendingConfirmCallback === 'function') {
+                pendingConfirmCallback();
+            }
+            closeConfirmModal();
+        });
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const isError = type === 'error';
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 translate-y-2 opacity-0 ${isError ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'}`;
+            toast.innerHTML = `
+                <i data-lucide="${isError ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0 ${isError ? 'text-rose-200' : 'text-emerald-400'}"></i>
+                <span>${escapeHTML(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                }, 300);
+            }, 2500);
+        }
+
+        // ESC 키 닫기 지원
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                if (!document.getElementById('confirmModalBackdrop').classList.contains('hidden')) {
+                    closeConfirmModal();
+                } else if (!document.getElementById('tabModalBackdrop').classList.contains('hidden')) {
+                    closeTabModal();
+                } else if (!document.getElementById('formModalBackdrop').classList.contains('hidden')) {
+                    closeFormModal();
+                } else if (appState.activeDrawerId) {
+                    closeDetailDrawer();
+                }
+            }
+        });
+
+        // 앱 초기화
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
